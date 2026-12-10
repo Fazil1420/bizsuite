@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { FileText, Percent, Tag, Banknote, Settings, ArrowRight } from 'lucide-react';
+import { FileText, Percent, Tag, Banknote, Settings, ArrowRight, BarChart3, ShoppingCart } from 'lucide-react';
 import { useShopProfile } from '../hooks/useShopProfile';
 
 const TOOLS = [
@@ -30,6 +30,20 @@ const TOOLS = [
     path: '/cash-counter',
     icon: Banknote,
     color: 'bg-rose-50 text-rose-600',
+  },
+  {
+    title: 'Local Purchase & Stock',
+    desc: 'Record supplier bills, auto-update stock, and merge duplicate inventory.',
+    path: '/purchase-stock',
+    icon: ShoppingCart,
+    color: 'bg-sky-50 text-sky-600',
+  },
+  {
+    title: 'Reports & Ledgers',
+    desc: 'Date & name filtered Purchase, Stock, Customer & Supplier PDF reports.',
+    path: '/reports',
+    icon: BarChart3,
+    color: 'bg-purple-50 text-purple-600',
   },
 ];
 

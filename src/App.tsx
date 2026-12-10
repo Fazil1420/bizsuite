@@ -8,6 +8,13 @@ import PriceTagMaker from './pages/PriceTagMaker';
 import CashCounter from './pages/CashCounter';
 import PrivacyPolicy from './pages/PrivacyPolicy';
 import About from './pages/About';
+import PurchaseStock from './pages/PurchaseStock';
+import Reports from './pages/Reports';
+import Expenses from './pages/Expenses';
+import FinancialStatements from './pages/FinancialStatements';
+import AssetWastage from './pages/AssetWastage';
+
+
 
 export default function App() {
   return (
@@ -22,6 +29,11 @@ export default function App() {
           <Route path="/settings" element={<Settings />} />
           <Route path="/privacy-policy" element={<PrivacyPolicy />} />
           <Route path="/about" element={<About />} />
+          <Route path="/purchase-stock" element={<PurchaseStock />} />
+          <Route path="/reports" element={<Reports />} />
+          <Route path="/expenses" element={<Expenses />} />
+          <Route path="/accounts" element={<FinancialStatements />} />
+          <Route path="/assets-wastage" element={<AssetWastage />} />
         </Routes>
       </Layout>
     </BrowserRouter>

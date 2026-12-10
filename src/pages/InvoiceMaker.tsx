@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Plus,
   Trash2,
@@ -16,29 +16,41 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useShopProfile } from '../hooks/useShopProfile';
-import { db, type InvoiceRecord, type CustomerRecord } from '../db/db';
+import { useTaxRates, calcTaxBreakdown } from '../hooks/useTaxRates';
+import {
+  db,
+  type InvoiceRecord,
+  type CustomerRecord,
+  type InvoiceLineItem,
+  type TaxType,
+} from '../db/db';
 import CustomerLedger from '../components/CustomerLedger';
+import { drawPdfHeader, drawPdfFooter, PDF_TABLE_STYLES } from '../utils/pdfTheme';
+import { getNextDocNumber } from '../db/db';
+import { validateGstinOffline, GST_PORTAL_SEARCH_URL } from '../utils/gstinValidator';
 
-interface LineItem {
-  id: string;
-  name: string;
-  qty: number;
-  price: number;
-}
 
-const makeDocNo = (type: 'INVOICE' | 'QUOTATION') =>
-  `${type === 'INVOICE' ? 'INV' : 'QTN'}-${Math.floor(1000 + Math.random() * 9000)}`;
 
 export default function InvoiceMaker() {
   const { profile } = useShopProfile();
+  const { rates, addTaxRate } = useTaxRates();
+
   const [activeTab, setActiveTab] = useState<'billing' | 'ledger'>('billing');
   const [ledgerCustomerId, setLedgerCustomerId] = useState<number | null>(null);
 
   const [editingId, setEditingId] = useState<number | null>(null);
   const [docType, setDocType] = useState<'INVOICE' | 'QUOTATION'>('INVOICE');
-  const [docNumber, setDocNumber] = useState(() => makeDocNo('INVOICE'));
+  const [docNumber, setDocNumber] = useState('INV-0001');
+
+  useEffect(() => {
+    if (!editingId) {
+      void getNextDocNumber(docType).then(setDocNumber);
+    }
+  }, [docType, editingId]);
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [paymentStatus, setPaymentStatus] = useState<'PAID' | 'CREDIT'>('PAID');
+  const [taxType, setTaxType] = useState<TaxType>('GST');
+  const [customTaxInput, setCustomTaxInput] = useState('');
 
   // Customer selection & creation
   const [customerId, setCustomerId] = useState<number | undefined>(undefined);
@@ -46,16 +58,17 @@ export default function InvoiceMaker() {
   const [customerPhone, setCustomerPhone] = useState('');
   const [showCustomerMenu, setShowCustomerMenu] = useState(false);
 
-  const [taxRate, setTaxRate] = useState(0);
   const [discount, setDiscount] = useState(0);
   const [notes, setNotes] = useState('Thank you for your business!');
-  const [items, setItems] = useState<LineItem[]>([
-    { id: crypto.randomUUID(), name: '', qty: 1, price: 0 },
+  const [items, setItems] = useState<InvoiceLineItem[]>([
+    { id: crypto.randomUUID(), name: '', qty: 1, price: 0, taxRate: 0 },
   ]);
+  const [activeItemId, setActiveItemId] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
   const [historySearch, setHistorySearch] = useState('');
 
   const customers = useLiveQuery(() => db.customers.orderBy('name').toArray()) ?? [];
+  const products = useLiveQuery(() => db.products.orderBy('name').toArray()) ?? [];
   const savedInvoices =
     useLiveQuery(() => db.invoices.orderBy('createdAt').reverse().toArray()) ?? [];
 
@@ -65,6 +78,10 @@ export default function InvoiceMaker() {
   const exactCustomerMatch = customers.find(
     (c) => c.name.toLowerCase() === customerName.trim().toLowerCase()
   );
+  const [customerGstin, setCustomerGstin] = useState('');
+  const [ewayBillNo, setEwayBillNo] = useState('');
+  const [vehicleNo, setVehicleNo] = useState('');
+  const gstinCheck = customerGstin.trim() ? validateGstinOffline(customerGstin) : null;
 
   const filteredInvoices = savedInvoices.filter(
     (rec) =>
@@ -72,19 +89,33 @@ export default function InvoiceMaker() {
       rec.docNumber.toLowerCase().includes(historySearch.toLowerCase())
   );
 
-  const createNewInvoice = () => {
+  const taxCalc = calcTaxBreakdown(items, taxType, discount);
+  const pdfCurrency = profile.currency === '₹' ? 'Rs. ' : profile.currency;
+
+  const createNewInvoice = async () => {
     setEditingId(null);
     setDocType('INVOICE');
-    setDocNumber(makeDocNo('INVOICE'));
+    setDocNumber(await getNextDocNumber('INVOICE'));
     setDate(new Date().toISOString().split('T')[0]);
     setPaymentStatus('PAID');
+    setTaxType('GST');
     setCustomerId(undefined);
     setCustomerName('');
     setCustomerPhone('');
-    setTaxRate(0);
     setDiscount(0);
     setNotes('Thank you for your business!');
-    setItems([{ id: crypto.randomUUID(), name: '', qty: 1, price: 0 }]);
+    setItems([{ id: crypto.randomUUID(), name: '', qty: 1, price: 0, taxRate: 0 }]);
+    setCustomerGstin(''); 
+    setEwayBillNo('');
+    setVehicleNo('');
+  };
+
+  const handleAddCustomTax = () => {
+    const val = parseFloat(customTaxInput);
+    if (!Number.isNaN(val) && val >= 0 && val <= 100) {
+      addTaxRate(val);
+      setCustomTaxInput('');
+    }
   };
 
   const handleSelectCustomer = (c: CustomerRecord) => {
@@ -107,7 +138,7 @@ export default function InvoiceMaker() {
   };
 
   const addItem = () => {
-    setItems([...items, { id: crypto.randomUUID(), name: '', qty: 1, price: 0 }]);
+    setItems([...items, { id: crypto.randomUUID(), name: '', qty: 1, price: 0, taxRate: 0 }]);
   };
 
   const removeItem = (id: string) => {
@@ -115,17 +146,41 @@ export default function InvoiceMaker() {
     setItems(items.filter((item) => item.id !== id));
   };
 
-  const updateItem = (id: string, field: keyof LineItem, value: string | number) => {
+  const updateItem = (id: string, field: keyof InvoiceLineItem, value: string | number) => {
     setItems(items.map((item) => (item.id === id ? { ...item, [field]: value } : item)));
   };
 
-  const subtotal = items.reduce((sum, item) => sum + item.qty * item.price, 0);
-  const taxAmount = (subtotal * taxRate) / 100;
-  const grandTotal = Math.max(0, subtotal + taxAmount - discount);
-
-  const pdfCurrency = profile.currency === '₹' ? 'Rs. ' : profile.currency;
-
   const saveToHistory = async () => {
+
+    const duplicate = await db.invoices.where('docNumber').equals(docNumber.trim()).first();
+    if (duplicate && duplicate.id !== editingId) {
+      const freshNo = await getNextDocNumber(docType);
+      setDocNumber(freshNo);
+      alert(`Invoice number ${docNumber} already exists. Updated to ${freshNo}. Click Save again.`);
+      return;
+    }
+    const validItems = items.filter((i) => i.name.trim() && i.qty > 0);
+    const allProducts = await db.products.toArray();
+
+    // 1. Ask user if they want to create stock items that don't exist yet
+    const itemsToCreate: InvoiceLineItem[] = [];
+    if (docType === 'INVOICE') {
+      for (const item of validItems) {
+        const exists = allProducts.some(
+          (p) => p.name.toLowerCase() === item.name.trim().toLowerCase()
+        );
+        const alreadyQueued = itemsToCreate.some(
+          (q) => q.name.trim().toLowerCase() === item.name.trim().toLowerCase()
+        );
+        if (!exists && !alreadyQueued) {
+          const ok = window.confirm(
+            `"${item.name.trim()}" is not in your purchased stock. Want to create a new stock item?`
+          );
+          if (ok) itemsToCreate.push(item);
+        }
+      }
+    }
+
     let resolvedCustomerId = customerId;
 
     // Auto-create customer if it's a CREDIT bill with a typed name
@@ -146,25 +201,84 @@ export default function InvoiceMaker() {
       setCustomerId(resolvedCustomerId);
     }
 
-    const record: InvoiceRecord = {
-      ...(editingId ? { id: editingId } : {}),
-      docType,
-      docNumber,
-      date,
-      customerId: resolvedCustomerId,
-      customerName: customerName.trim() || 'Walk-in Customer',
-      customerPhone: customerPhone.trim(),
-      paymentStatus: docType === 'INVOICE' ? paymentStatus : undefined,
-      items,
-      taxRate,
-      discount,
-      notes,
-      grandTotal,
-      createdAt: Date.now(),
-    };
+    // 2. Save invoice & update stock atomically
+    await db.transaction('rw', [db.invoices, db.products], async () => {
+      for (const item of itemsToCreate) {
+        await db.products.add({
+          name: item.name.trim(),
+          unit: 'pcs',
+          costPrice: item.price,
+          sellPrice: item.price,
+          stockQty: 0,
+          taxRate: taxType === 'UNREGISTERED' ? 0 : item.taxRate ?? 0,
+          updatedAt: Date.now(),
+        });
+      }
 
-    const savedId = await db.invoices.put(record);
-    if (typeof savedId === 'number') setEditingId(savedId);
+      // Restore old stock quantities if editing an existing INVOICE
+      if (editingId) {
+        const oldInv = await db.invoices.get(editingId);
+        if (oldInv && oldInv.docType === 'INVOICE') {
+          const currentProds = await db.products.toArray();
+          for (const oldItem of oldInv.items) {
+            const match = currentProds.find(
+              (p) => p.name.toLowerCase() === oldItem.name.trim().toLowerCase()
+            );
+            if (match?.id) {
+              await db.products.update(match.id, {
+                stockQty: match.stockQty + oldItem.qty,
+                updatedAt: Date.now(),
+              });
+            }
+          }
+        }
+      }
+
+      // Deduct sold quantities for INVOICE
+      if (docType === 'INVOICE') {
+        const currentProds = await db.products.toArray();
+        for (const item of validItems) {
+          const match = currentProds.find(
+            (p) => p.name.toLowerCase() === item.name.trim().toLowerCase()
+          );
+          if (match?.id) {
+            await db.products.update(match.id, {
+              stockQty: Math.max(0, match.stockQty - item.qty),
+              updatedAt: Date.now(),
+            });
+          }
+        }
+      }
+
+      const record: InvoiceRecord = {
+        ...(editingId ? { id: editingId } : {}),
+        docType,
+        docNumber,
+        date,
+        customerId: resolvedCustomerId,
+        customerName: customerName.trim() || 'Walk-in Customer',
+        customerPhone: customerPhone.trim(),
+        paymentStatus: docType === 'INVOICE' ? paymentStatus : undefined,
+        taxType,
+        items,
+        taxRate: 0,
+        discount,
+        taxableTotal: taxCalc.subtotal,
+        cgstTotal: taxCalc.cgst,
+        sgstTotal: taxCalc.sgst,
+        igstTotal: taxCalc.igst,
+        notes,
+        grandTotal: taxCalc.grandTotal,
+        createdAt: Date.now(),
+        customerGstin: customerGstin.trim().toUpperCase(),
+        ewayBillNo: ewayBillNo.trim(),
+        vehicleNo: vehicleNo.trim().toUpperCase(),
+
+      };
+
+      const savedId = await db.invoices.put(record);
+      if (typeof savedId === 'number') setEditingId(savedId);
+    });
 
     setSavedNotice(true);
     setTimeout(() => setSavedNotice(false), 2000);
@@ -176,15 +290,24 @@ export default function InvoiceMaker() {
     setDocNumber(rec.docNumber);
     setDate(rec.date);
     setPaymentStatus(rec.paymentStatus ?? 'PAID');
+    setTaxType(rec.taxType ?? 'GST');
     setCustomerId(rec.customerId);
     setCustomerName(rec.customerName === 'Walk-in Customer' ? '' : rec.customerName);
     setCustomerPhone(rec.customerPhone);
-    setItems(rec.items);
-    setTaxRate(rec.taxRate);
+    setItems(
+      rec.items.map((it) => ({
+        ...it,
+        taxRate: it.taxRate ?? rec.taxRate ?? 0,
+      }))
+    );
     setDiscount(rec.discount);
     setNotes(rec.notes);
     setActiveTab('billing');
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    setCustomerGstin(rec.customerGstin ?? '');
+    setEwayBillNo(rec.ewayBillNo ?? '');
+    setVehicleNo(rec.vehicleNo ?? '');
+
   };
 
   const openCustomerLedger = (id?: number) => {
@@ -194,102 +317,119 @@ export default function InvoiceMaker() {
 
   const generatePDF = () => {
     const doc = new jsPDF();
-    let y = 18;
 
-    if (profile.logoDataUrl) {
-      try {
-        doc.addImage(profile.logoDataUrl, 'PNG', 14, 12, 22, 22);
-      } catch {
-        // Ignore invalid image formats
-      }
-    }
+    drawPdfHeader(doc, profile, docType, [
+      `No: ${docNumber}`,
+      `Date: ${date}`,
+      `Tax: ${taxType}`,
+      ...(docType === 'INVOICE' ? [`Status: ${paymentStatus}`] : []),
+    ]);
 
-    const textX = profile.logoDataUrl ? 40 : 14;
-    doc.setFontSize(18);
+    // Invoice To (Left) & Payment Info (Right)
+    doc.setTextColor(245, 166, 35);
     doc.setFont('helvetica', 'bold');
-    doc.text(profile.name || 'My Store', textX, y);
-
     doc.setFontSize(9);
+    doc.text('INVOICE TO:', 14, 46);
+    doc.text('PAYMENT DETAILS:', 135, 46);
+
+    doc.setTextColor(30, 30, 30);
+    doc.setFontSize(13);
+    doc.text(customerName || 'Walk-in Customer', 14, 53);
+
     doc.setFont('helvetica', 'normal');
-    doc.setTextColor(100);
-    if (profile.address) doc.text(profile.address, textX, y + 6);
-    if (profile.phone) doc.text(`Phone: ${profile.phone}`, textX, y + 11);
-    if (profile.taxId) doc.text(`Tax ID: ${profile.taxId}`, textX, y + 16);
+    doc.setFontSize(9);
+    doc.setTextColor(80, 80, 80);
+    if (customerPhone) doc.text(`Phone: ${customerPhone}`, 14, 59);
+    if (customerGstin) doc.text(`GSTIN: ${customerGstin}`, 14, 64);
+    if (ewayBillNo) doc.text(`E-Way Bill: ${ewayBillNo}`, 135, 64);
+    if (vehicleNo) doc.text(`Vehicle: ${vehicleNo}`, 135, 69);
 
-    doc.setTextColor(79, 70, 229);
-    doc.setFontSize(20);
-    doc.setFont('helvetica', 'bold');
-    doc.text(docType, 196, 18, { align: 'right' });
+    doc.text(`Mode: ${paymentStatus}`, 135, 53);
+    doc.text(`Tax Type: ${taxType}`, 135, 59);
 
-    doc.setTextColor(60);
-    doc.setFontSize(10);
-    doc.setFont('helvetica', 'normal');
-    doc.text(`No: ${docNumber}`, 196, 25, { align: 'right' });
-    doc.text(`Date: ${date}`, 196, 31, { align: 'right' });
-    if (docType === 'INVOICE') {
-      doc.setFont('helvetica', 'bold');
-      doc.text(`Status: ${paymentStatus}`, 196, 37, { align: 'right' });
-    }
-
-    y = 46;
-    doc.setDrawColor(226, 232, 240);
-    doc.line(14, y - 4, 196, y - 4);
-    doc.setFont('helvetica', 'bold');
-    doc.text('Bill To:', 14, y + 2);
-    doc.setFont('helvetica', 'normal');
-    doc.text(customerName || 'Walk-in Customer', 14, y + 8);
-    if (customerPhone) doc.text(`Phone: ${customerPhone}`, 14, y + 14);
-
+    // Items Table
     autoTable(doc, {
-      startY: y + 20,
-      head: [['#', 'Item Description', 'Qty', 'Price', 'Total']],
-      body: items.map((item, idx) => [
-        idx + 1,
-        item.name || 'Item',
-        item.qty,
-        `${pdfCurrency}${item.price.toFixed(2)}`,
-        `${pdfCurrency}${(item.qty * item.price).toFixed(2)}`,
-      ]),
-      headStyles: { fillColor: [79, 70, 229] },
-      styles: { fontSize: 9 },
+      ...PDF_TABLE_STYLES,
+      startY: 68,
+      head: [['NO.', 'ITEM DESCRIPTION', 'QTY', 'PRICE', 'TAX %', 'TOTAL']],
+      body: items.map((item, idx) => {
+        const rate = taxType === 'UNREGISTERED' ? 0 : item.taxRate ?? 0;
+        const lineBase = item.qty * item.price;
+        const lineTotal = lineBase + (lineBase * rate) / 100;
+        return [
+          String(idx + 1).padStart(2, '0'),
+          item.name || 'Item',
+          item.qty,
+          `${pdfCurrency}${item.price.toFixed(2)}`,
+          `${rate}%`,
+          `${pdfCurrency}${lineTotal.toFixed(2)}`,
+        ];
+      }),
       columnStyles: {
-        0: { cellWidth: 12 },
-        2: { halign: 'right', cellWidth: 20 },
-        3: { halign: 'right', cellWidth: 32 },
-        4: { halign: 'right', cellWidth: 35 },
+        0: { cellWidth: 14 },
+        2: { halign: 'right', cellWidth: 18 },
+        3: { halign: 'right', cellWidth: 28 },
+        4: { halign: 'right', cellWidth: 18 },
+        5: { halign: 'right', cellWidth: 32, fontStyle: 'bold' },
       },
     });
 
     const finalY =
-      ((doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 60) + 10;
-    doc.setFontSize(10);
-    doc.text(`Subtotal:`, 140, finalY);
-    doc.text(`${pdfCurrency}${subtotal.toFixed(2)}`, 196, finalY, { align: 'right' });
+      ((doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 80) + 12;
+
+    // Left: Terms & Notes
+    doc.setTextColor(245, 166, 35);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
+    doc.text('Terms & Conditions:', 14, finalY);
+
+    doc.setTextColor(90, 90, 90);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    if (notes) doc.text(notes, 14, finalY + 6, { maxWidth: 105 });
+
+    doc.setTextColor(30, 30, 30);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
+    doc.text('Thank you for business with us.', 14, finalY + 24);
+
+    // Right: Totals Breakdown
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9.5);
+    doc.setTextColor(60, 60, 60);
+    doc.text('Taxable Value:', 134, finalY);
+    doc.text(`${pdfCurrency}${taxCalc.subtotal.toFixed(2)}`, 196, finalY, { align: 'right' });
 
     let nextY = finalY + 6;
-    if (taxRate > 0) {
-      doc.text(`Tax (${taxRate}%):`, 140, nextY);
-      doc.text(`${pdfCurrency}${taxAmount.toFixed(2)}`, 196, nextY, { align: 'right' });
+    if (taxType === 'GST' && taxCalc.totalTax > 0) {
+      doc.text('CGST:', 134, nextY);
+      doc.text(`${pdfCurrency}${taxCalc.cgst.toFixed(2)}`, 196, nextY, { align: 'right' });
+      nextY += 6;
+      doc.text('SGST:', 134, nextY);
+      doc.text(`${pdfCurrency}${taxCalc.sgst.toFixed(2)}`, 196, nextY, { align: 'right' });
+      nextY += 6;
+    } else if (taxType === 'IGST' && taxCalc.igst > 0) {
+      doc.text('IGST:', 134, nextY);
+      doc.text(`${pdfCurrency}${taxCalc.igst.toFixed(2)}`, 196, nextY, { align: 'right' });
       nextY += 6;
     }
+
     if (discount > 0) {
-      doc.text(`Discount:`, 140, nextY);
+      doc.text('Discount:', 134, nextY);
       doc.text(`-${pdfCurrency}${discount.toFixed(2)}`, 196, nextY, { align: 'right' });
       nextY += 6;
     }
 
+    // Rounded Amber Total Pill
+    doc.setFillColor(245, 166, 35);
+    doc.roundedRect(132, nextY + 1, 64, 11, 5, 5, 'F');
+    doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(12);
-    doc.text(`Grand Total:`, 140, nextY + 2);
-    doc.text(`${pdfCurrency}${grandTotal.toFixed(2)}`, 196, nextY + 2, { align: 'right' });
+    doc.setFontSize(11);
+    doc.text('Total:', 138, nextY + 8);
+    doc.text(`${pdfCurrency}${taxCalc.grandTotal.toFixed(2)}`, 191, nextY + 8, { align: 'right' });
 
-    if (notes) {
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(9);
-      doc.setTextColor(100);
-      doc.text(`Notes: ${notes}`, 14, nextY + 16);
-    }
-
+    drawPdfFooter(doc, profile, true);
     doc.save(`${docType.toLowerCase()}-${docNumber}.pdf`);
   };
 
@@ -300,10 +440,10 @@ export default function InvoiceMaker() {
         <div>
           <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
             <FileText className="w-6 h-6 text-indigo-600" />
-            Invoice & Customer Ledger
+            Invoice &amp; Customer Ledger
           </h1>
           <p className="text-sm text-slate-500">
-            Create cash/credit bills, manage customers, and record credit receipts.
+            Create GST/IGST/Unregistered bills, auto-update stock, and track credit receipts.
           </p>
         </div>
 
@@ -365,8 +505,8 @@ export default function InvoiceMaker() {
           </div>
 
           <div className="bg-white p-5 md:p-6 rounded-xl border border-slate-200 shadow-sm space-y-6">
-            {/* Document Type, Payment Mode & Meta */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            {/* Document Type, Payment Mode, Tax Type & Meta */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
               <div>
                 <label className="block text-xs font-medium text-slate-500 mb-1">
                   Document Type
@@ -421,6 +561,21 @@ export default function InvoiceMaker() {
 
               <div>
                 <label className="block text-xs font-medium text-slate-500 mb-1">
+                  Tax Type (India)
+                </label>
+                <select
+                  value={taxType}
+                  onChange={(e) => setTaxType(e.target.value as TaxType)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white font-medium"
+                >
+                  <option value="UNREGISTERED">Unregistered (No Tax)</option>
+                  <option value="GST">GST (CGST + SGST)</option>
+                  <option value="IGST">IGST (Inter-state)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-500 mb-1">
                   Document No.
                 </label>
                 <input
@@ -442,12 +597,13 @@ export default function InvoiceMaker() {
               </div>
             </div>
 
-            {/* Customer Box with Create & Select */}
+            {/* Customer Box */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
               <div className="relative">
                 <div className="flex items-center justify-between mb-1">
                   <label className="block text-xs font-medium text-slate-500">
-                    Customer Name {paymentStatus === 'CREDIT' && <span className="text-red-500">*</span>}
+                    Customer Name{' '}
+                    {paymentStatus === 'CREDIT' && <span className="text-red-500">*</span>}
                   </label>
                   {customerId && (
                     <button
@@ -494,7 +650,7 @@ export default function InvoiceMaker() {
                         className="w-full text-left px-3 py-2.5 text-xs font-semibold text-indigo-600 bg-indigo-50/70 hover:bg-indigo-100 flex items-center gap-1.5 border-t border-slate-100"
                       >
                         <UserPlus className="w-3.5 h-3.5" />
-                        Create Customer "{customerName.trim()}"
+                        Create Customer &quot;{customerName.trim()}&quot;
                       </button>
                     )}
                   </div>
@@ -515,12 +671,71 @@ export default function InvoiceMaker() {
               </div>
             </div>
 
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-xs font-medium text-slate-500">Customer GSTIN</label>
+                  <a
+                    href={GST_PORTAL_SEARCH_URL}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-[11px] font-semibold text-indigo-600 hover:underline"
+                  >
+                    Verify on GST Portal ↗
+                  </a>
+                </div>
+                <input
+                  type="text"
+                  maxLength={15}
+                  placeholder="32AAAAA0000A1Z5"
+                  value={customerGstin}
+                  onChange={(e) => setCustomerGstin(e.target.value.toUpperCase())}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm uppercase"
+                />
+                {gstinCheck && (
+                  <p
+                    className={`text-[11px] mt-1 font-medium ${
+                      gstinCheck.valid ? 'text-emerald-600' : 'text-red-600'
+                    }`}
+                  >
+                    {gstinCheck.message}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-500 mb-1">
+                  E-Way Bill No. (Optional)
+                </label>
+                <input
+                  type="text"
+                  placeholder="12-digit E-Way Bill No."
+                  value={ewayBillNo}
+                  onChange={(e) => setEwayBillNo(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-500 mb-1">
+                  Vehicle No. (Optional)
+                </label>
+                <input
+                  type="text"
+                  placeholder="KL-08-AB-1234"
+                  value={vehicleNo}
+                  onChange={(e) => setVehicleNo(e.target.value.toUpperCase())}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm uppercase"
+                />
+              </div>
+            </div>
+
             {paymentStatus === 'CREDIT' && docType === 'INVOICE' && (
               <div className="p-3 bg-amber-50 border border-amber-200/70 rounded-lg text-xs text-amber-800 flex flex-wrap items-center justify-between gap-2">
                 <span>
                   This <strong>Credit Bill</strong> will be posted to{' '}
-                  <strong>{customerName.trim() || 'the customer'}</strong>'s Ledger when you click{' '}
-                  <strong>Save</strong>.
+                  <strong>{customerName.trim() || 'the customer'}</strong>&apos;s Ledger when you
+                  click <strong>Save</strong>.
                 </span>
                 {customerId && (
                   <button
@@ -534,57 +749,165 @@ export default function InvoiceMaker() {
               </div>
             )}
 
-            {/* Line Items */}
+            {/* Line Items + Inline Add Tax Slab + Top 5 Stock Picker */}
             <div className="space-y-3 pt-2 border-t border-slate-100">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-slate-700">Items</h2>
-                <button
-                  type="button"
-                  onClick={addItem}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-700"
-                >
-                  <Plus className="w-4 h-4" /> Add Item
-                </button>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold text-slate-700">
+                  Items (Select from stock to auto-fill price &amp; GST %)
+                </h2>
+                <div className="flex items-center gap-2">
+                  {taxType !== 'UNREGISTERED' && (
+                    <div className="flex items-center gap-1">
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        step="0.5"
+                        placeholder="New GST %"
+                        value={customTaxInput}
+                        onChange={(e) => setCustomTaxInput(e.target.value)}
+                        className="w-24 px-2 py-1 border border-slate-300 rounded-lg text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAddCustomTax}
+                        className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg"
+                      >
+                        + Add Slab
+                      </button>
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={addItem}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-700"
+                  >
+                    <Plus className="w-4 h-4" /> Add Item
+                  </button>
+                </div>
               </div>
 
               <div className="space-y-2">
-                {items.map((item) => (
-                  <div key={item.id} className="grid grid-cols-12 gap-2 items-center">
-                    <input
-                      type="text"
-                      placeholder="Item name"
-                      value={item.name}
-                      onChange={(e) => updateItem(item.id, 'name', e.target.value)}
-                      className="col-span-5 md:col-span-6 px-3 py-2 border border-slate-300 rounded-lg text-sm"
-                    />
-                    <input
-                      type="number"
-                      min={1}
-                      placeholder="Qty"
-                      value={item.qty}
-                      onChange={(e) => updateItem(item.id, 'qty', Number(e.target.value))}
-                      className="col-span-2 px-2 py-2 border border-slate-300 rounded-lg text-sm text-right"
-                    />
-                    <input
-                      type="number"
-                      min={0}
-                      step="0.01"
-                      placeholder="Price"
-                      value={item.price}
-                      onChange={(e) => updateItem(item.id, 'price', Number(e.target.value))}
-                      className="col-span-3 px-2 py-2 border border-slate-300 rounded-lg text-sm text-right"
-                    />
-                    <div className="col-span-2 md:col-span-1 flex items-center justify-end">
-                      <button
-                        type="button"
-                        onClick={() => removeItem(item.id)}
-                        className="p-2 text-slate-400 hover:text-red-500"
+                {items.map((item) => {
+                  const top5Stock = products
+                    .filter((p) =>
+                      p.name.toLowerCase().includes(item.name.trim().toLowerCase())
+                    )
+                    .slice(0, 5);
+
+                  return (
+                    <div key={item.id} className="grid grid-cols-12 gap-2 items-center">
+                      <div className="col-span-4 md:col-span-5 relative">
+                        <input
+                          type="text"
+                          placeholder="Item name (stock or new)"
+                          value={item.name}
+                          onFocus={() => setActiveItemId(item.id)}
+                          onBlur={() => setTimeout(() => setActiveItemId(null), 180)}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            const exact = products.find(
+                              (p) => p.name.toLowerCase() === val.trim().toLowerCase()
+                            );
+                            setItems((prev) =>
+                              prev.map((row) =>
+                                row.id === item.id
+                                  ? {
+                                      ...row,
+                                      name: val,
+                                      ...(exact
+                                        ? {
+                                            price: row.price || exact.sellPrice || exact.costPrice,
+                                            taxRate: exact.taxRate ?? row.taxRate ?? 0,
+                                          }
+                                        : {}),
+                                    }
+                                  : row
+                              )
+                            );
+                            setActiveItemId(item.id);
+                          }}
+                          className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                        />
+
+                        {activeItemId === item.id && top5Stock.length > 0 && (
+                          <div className="absolute z-20 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg overflow-hidden">
+                            {top5Stock.map((p) => (
+                              <button
+                                key={p.id}
+                                type="button"
+                                onMouseDown={() => {
+                                  setItems((prev) =>
+                                    prev.map((row) =>
+                                      row.id === item.id
+                                        ? {
+                                            ...row,
+                                            name: p.name,
+                                            price: p.sellPrice || p.costPrice,
+                                            taxRate: p.taxRate ?? 0,
+                                          }
+                                        : row
+                                    )
+                                  );
+                                  setActiveItemId(null);
+                                }}
+                                className="w-full text-left px-3 py-2 text-xs hover:bg-indigo-50 flex items-center justify-between border-b border-slate-100 last:border-0"
+                              >
+                                <span className="font-medium text-slate-800 truncate">
+                                  {p.name}
+                                </span>
+                                <span className="text-slate-500 whitespace-nowrap ml-2">
+                                  Qty: <strong>{p.stockQty}</strong> • {p.taxRate ?? 0}% •{' '}
+                                  {profile.currency}
+                                  {(p.sellPrice || p.costPrice).toFixed(2)}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      <input
+                        type="number"
+                        min={1}
+                        placeholder="Qty"
+                        value={item.qty}
+                        onChange={(e) => updateItem(item.id, 'qty', Number(e.target.value))}
+                        className="col-span-2 px-2 py-2 border border-slate-300 rounded-lg text-sm text-right"
+                      />
+                      <input
+                        type="number"
+                        min={0}
+                        step="0.01"
+                        placeholder="Price"
+                        value={item.price}
+                        onChange={(e) => updateItem(item.id, 'price', Number(e.target.value))}
+                        className="col-span-3 md:col-span-2 px-2 py-2 border border-slate-300 rounded-lg text-sm text-right"
+                      />
+                      <select
+                        disabled={taxType === 'UNREGISTERED'}
+                        value={taxType === 'UNREGISTERED' ? 0 : item.taxRate ?? 0}
+                        onChange={(e) => updateItem(item.id, 'taxRate', Number(e.target.value))}
+                        className="col-span-2 px-2 py-2 border border-slate-300 rounded-lg text-xs bg-white disabled:bg-slate-100"
                       >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                        {rates.map((r) => (
+                          <option key={r} value={r}>
+                            {r}% {taxType === 'IGST' ? 'IGST' : 'GST'}
+                          </option>
+                        ))}
+                      </select>
+                      <div className="col-span-1 flex items-center justify-end">
+                        <button
+                          type="button"
+                          onClick={() => removeItem(item.id)}
+                          className="p-2 text-slate-400 hover:text-red-500"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
 
@@ -602,28 +925,49 @@ export default function InvoiceMaker() {
                 />
               </div>
 
-              <div className="bg-slate-50 p-4 rounded-xl space-y-3 text-sm">
+              <div className="bg-slate-50 p-4 rounded-xl space-y-2.5 text-sm">
                 <div className="flex justify-between">
-                  <span className="text-slate-600">Subtotal</span>
+                  <span className="text-slate-600">Taxable Value</span>
                   <span className="font-medium">
                     {profile.currency}
-                    {subtotal.toFixed(2)}
+                    {taxCalc.subtotal.toFixed(2)}
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between gap-4">
-                  <span className="text-slate-600">Tax (%)</span>
-                  <input
-                    type="number"
-                    min={0}
-                    max={100}
-                    value={taxRate}
-                    onChange={(e) => setTaxRate(Number(e.target.value))}
-                    className="w-24 px-2 py-1 border border-slate-300 rounded bg-white text-right"
-                  />
-                </div>
+                {taxType === 'GST' && (
+                  <>
+                    <div className="flex justify-between text-xs text-slate-600">
+                      <span>CGST</span>
+                      <span>
+                        {profile.currency}
+                        {taxCalc.cgst.toFixed(2)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-xs text-slate-600">
+                      <span>SGST</span>
+                      <span>
+                        {profile.currency}
+                        {taxCalc.sgst.toFixed(2)}
+                      </span>
+                    </div>
+                  </>
+                )}
 
-                <div className="flex items-center justify-between gap-4">
+                {taxType === 'IGST' && (
+                  <div className="flex justify-between text-xs text-slate-600">
+                    <span>IGST</span>
+                    <span>
+                      {profile.currency}
+                      {taxCalc.igst.toFixed(2)}
+                    </span>
+                  </div>
+                )}
+
+                {taxType === 'UNREGISTERED' && (
+                  <div className="text-xs text-slate-400">Unregistered — 0% Tax</div>
+                )}
+
+                <div className="flex items-center justify-between gap-4 pt-1">
                   <span className="text-slate-600">Discount ({profile.currency.trim()})</span>
                   <input
                     type="number"
@@ -638,19 +982,19 @@ export default function InvoiceMaker() {
                   <span>Grand Total</span>
                   <span className="text-indigo-600">
                     {profile.currency}
-                    {grandTotal.toFixed(2)}
+                    {taxCalc.grandTotal.toFixed(2)}
                   </span>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Saved Invoices History + Search by Name */}
+          {/* Saved Invoices History */}
           <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-sm font-semibold text-slate-700 flex items-center gap-2">
                 <History className="w-4 h-4 text-indigo-600" />
-                Saved Invoices & Quotations ({filteredInvoices.length})
+                Saved Invoices &amp; Quotations ({filteredInvoices.length})
               </h2>
 
               <div className="relative w-full sm:w-64">
@@ -678,6 +1022,9 @@ export default function InvoiceMaker() {
                       <div className="font-semibold text-slate-800 flex items-center gap-2">
                         <span>
                           {rec.docNumber} — {rec.customerName}
+                        </span>
+                        <span className="px-2 py-0.5 text-[10px] font-bold bg-indigo-50 text-indigo-700 rounded-full">
+                          {rec.taxType ?? 'GST'}
                         </span>
                         {rec.paymentStatus === 'CREDIT' && (
                           <span className="px-2 py-0.5 text-[10px] font-bold bg-red-100 text-red-700 rounded-full">

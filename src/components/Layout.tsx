@@ -7,6 +7,11 @@ import {
   Tag,
   Banknote,
   Settings,
+  ShoppingCart,
+  BarChart3,
+  Wallet,
+  Scale,
+  Building2,
 } from 'lucide-react';
 
 const NAV_ITEMS = [
@@ -15,6 +20,11 @@ const NAV_ITEMS = [
   { path: '/margin-calculator', label: 'Margin', icon: Percent },
   { path: '/price-tag-maker', label: 'Price Tags', icon: Tag },
   { path: '/cash-counter', label: 'Cash', icon: Banknote },
+  { path: '/purchase-stock', label: 'Purchase Stock', icon: ShoppingCart },
+  { path: '/reports', label: 'Reports', icon: BarChart3 },
+  { path: '/expenses', label: 'Expenses', icon: Wallet },
+  { path: '/fixed-assets', label: 'Fixed Assets', icon: Scale },
+  { path: '/assets-wastage', label: 'Assets & Wastage', icon: Building2 },
 ];
 
 export default function Layout({ children }: { children: React.ReactNode }) {
