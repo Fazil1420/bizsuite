@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Building2, AlertTriangle, Save, Check, Trash2, TrendingDown } from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
@@ -14,9 +14,9 @@ const ASSET_CATEGORIES = [
   'Other Asset',
 ];
 
-export default function AssetsWastage() {
+export default function AssetsWastage({ mode }: { mode?: 'assets' | 'wastage' }) {
   const { profile } = useShopProfile();
-  const [activeTab, setActiveTab] = useState<'assets' | 'wastage'>('assets');
+  const [activeTab, setActiveTab] = useState<'assets' | 'wastage'>(mode ?? 'assets');
 
   // Fixed Asset Form
   const [assetName, setAssetName] = useState('');
@@ -117,6 +117,10 @@ export default function AssetsWastage() {
     });
   };
 
+  useEffect(() => {
+    if (mode) setActiveTab(mode);
+  }, [mode]);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -130,6 +134,7 @@ export default function AssetsWastage() {
           </p>
         </div>
 
+      {!mode && (
         <div className="grid grid-cols-2 gap-1 bg-slate-200/70 p-1 rounded-xl">
           <button
             type="button"
@@ -150,6 +155,7 @@ export default function AssetsWastage() {
             <AlertTriangle className="w-3.5 h-3.5" /> Wastage ({wastages.length})
           </button>
         </div>
+      )}
       </div>
 
       {activeTab === 'assets' ? (

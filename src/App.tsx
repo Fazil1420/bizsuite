@@ -34,6 +34,8 @@ export default function App() {
           <Route path="/expenses" element={<Expenses />} />
           <Route path="/accounts" element={<FinancialStatements />} />
           <Route path="/assets-wastage" element={<AssetWastage />} />
+          <Route path="/fixed-assets" element={<AssetWastage mode="assets" />} />
+          <Route path="/wastage" element={<AssetWastage mode="wastage" />} />
         </Routes>
       </Layout>
     </BrowserRouter>
