@@ -191,58 +191,74 @@ export default function Layout({ children }: { children: ReactNode }) {
         </div>
       )}
 
-      {/* Mobile Floating 4-Icon Glass Bottom Navigation */}
-      <nav className="md:hidden fixed bottom-3 left-3 right-3 z-50 glass-surface rounded-2xl px-2 py-2 grid grid-cols-4 gap-1 shadow-xl">
+      {/* Mobile Floating 4-Icon Glassmorphism Dock */}
+      <nav className="md:hidden fixed bottom-3 left-3 right-3 z-50 glass-surface rounded-3xl px-2 py-2 grid grid-cols-4 gap-1">
         <Link
           to="/"
           onClick={() => setOpenMenu(null)}
-          className={`flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-semibold transition ${
-            pathname === '/' && !openMenu
-              ? 'bg-indigo-600 text-white shadow-sm'
-              : 'text-slate-600'
-          }`}
+          className="flex flex-col items-center justify-center gap-1 py-1"
         >
-          <LayoutGrid className="w-5 h-5 mb-0.5" />
-          Home
+          <span
+            className={`w-10 h-10 rounded-2xl flex items-center justify-center transition-all ${
+              pathname === '/' && !openMenu
+                ? 'glass-icon-active text-white scale-105'
+                : 'glass-icon text-indigo-600'
+            }`}
+          >
+            <LayoutGrid className="w-5 h-5" />
+          </span>
+          <span className="text-[10px] font-semibold text-slate-700">Home</span>
         </Link>
 
         <button
           type="button"
           onClick={() => setOpenMenu(openMenu === 'billing' ? null : 'billing')}
-          className={`flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-semibold transition ${
-            openMenu === 'billing' || (isBillingActive && !openMenu)
-              ? 'bg-indigo-600 text-white shadow-sm'
-              : 'text-slate-600'
-          }`}
+          className="flex flex-col items-center justify-center gap-1 py-1"
         >
-          <FileText className="w-5 h-5 mb-0.5" />
-          Billing
+          <span
+            className={`w-10 h-10 rounded-2xl flex items-center justify-center transition-all ${
+              openMenu === 'billing' || (isBillingActive && !openMenu)
+                ? 'glass-icon-active text-white scale-105'
+                : 'glass-icon text-sky-600'
+            }`}
+          >
+            <FileText className="w-5 h-5" />
+          </span>
+          <span className="text-[10px] font-semibold text-slate-700">Billing</span>
         </button>
 
         <button
           type="button"
           onClick={() => setOpenMenu(openMenu === 'accounts' ? null : 'accounts')}
-          className={`flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-semibold transition ${
-            openMenu === 'accounts' || (isAccountsActive && !openMenu)
-              ? 'bg-indigo-600 text-white shadow-sm'
-              : 'text-slate-600'
-          }`}
+          className="flex flex-col items-center justify-center gap-1 py-1"
         >
-          <Scale className="w-5 h-5 mb-0.5" />
-          Accounts
+          <span
+            className={`w-10 h-10 rounded-2xl flex items-center justify-center transition-all ${
+              openMenu === 'accounts' || (isAccountsActive && !openMenu)
+                ? 'glass-icon-active text-white scale-105'
+                : 'glass-icon text-violet-600'
+            }`}
+          >
+            <Scale className="w-5 h-5" />
+          </span>
+          <span className="text-[10px] font-semibold text-slate-700">Accounts</span>
         </button>
 
         <Link
           to="/reports"
           onClick={() => setOpenMenu(null)}
-          className={`flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-semibold transition ${
-            pathname === '/reports' && !openMenu
-              ? 'bg-indigo-600 text-white shadow-sm'
-              : 'text-slate-600'
-          }`}
+          className="flex flex-col items-center justify-center gap-1 py-1"
         >
-          <BarChart3 className="w-5 h-5 mb-0.5" />
-          Reports
+          <span
+            className={`w-10 h-10 rounded-2xl flex items-center justify-center transition-all ${
+              pathname === '/reports' && !openMenu
+                ? 'glass-icon-active text-white scale-105'
+                : 'glass-icon text-emerald-600'
+            }`}
+          >
+            <BarChart3 className="w-5 h-5" />
+          </span>
+          <span className="text-[10px] font-semibold text-slate-700">Reports</span>
         </Link>
       </nav>
     </div>
