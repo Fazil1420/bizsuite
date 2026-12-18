@@ -190,8 +190,14 @@ export interface FixedAssetRecord {
   name: string;
   category: string;
   purchaseDate: string;
-  cost: number;
-  depreciationRate: number; // Annual % (e.g., 10% Furniture, 40% Computers)
+  cost: number; // Base / Taxable value
+  taxType?: TaxType;
+  taxRate?: number;
+  cgst?: number;
+  sgst?: number;
+  igst?: number;
+  grandTotal?: number; // Cost + Tax
+  depreciationRate: number;
   accumulatedDep: number;
   paymentMode: 'CASH' | 'UPI' | 'BANK';
   createdAt: number;

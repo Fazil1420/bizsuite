@@ -13,10 +13,32 @@ import Reports from './pages/Reports';
 import Expenses from './pages/Expenses';
 import FinancialStatements from './pages/FinancialStatements';
 import AssetWastage from './pages/AssetWastage';
+import { useAuth } from './hooks/useAuth';
+import LoginScreen from './components/LoginScreen';
 
 
 
 export default function App() {
+
+  const { user, loading, isGuest, error, signInWithGoogle, continueOffline } = useAuth();
+
+if (loading) {
+  return (
+    <div className="min-h-screen flex items-center justify-center text-sm font-semibold text-slate-500">
+      Loading BizSuite...
+    </div>
+  );
+}
+
+if (!user && !isGuest) {
+  return (
+    <LoginScreen
+      onGoogleLogin={signInWithGoogle}
+      onContinueOffline={continueOffline}
+      error={error}
+    />
+  );
+}
   return (
     <BrowserRouter>
       <Layout>

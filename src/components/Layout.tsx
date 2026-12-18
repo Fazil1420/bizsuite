@@ -104,7 +104,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       </aside>
 
       {/* Mobile Top Glass Header */}
-      <header className="md:hidden sticky top-0 z-30 glass-surface border-b border-white/60 px-4 py-3 flex items-center justify-between">
+      <header className="md:hidden sticky top-0 z-30 glass-surface border-b border-white/60 px-4 py-2 flex items-center justify-between">
         <Link
           to="/"
           onClick={() => setOpenMenu(null)}
@@ -112,23 +112,12 @@ export default function Layout({ children }: { children: ReactNode }) {
         >
           BizSuite Tools
         </Link>
-        <Link
-          to="/settings"
-          onClick={() => setOpenMenu(null)}
-          className={`p-2 rounded-xl transition ${
-            pathname === '/settings'
-              ? 'bg-indigo-600 text-white'
-              : 'text-slate-600 hover:bg-white/70'
-          }`}
-          title="Shop Profile & Backup"
-        >
-          <Settings className="w-5 h-5" />
-        </Link>
+        
       </header>
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
-        <main className="flex-1 p-4 md:p-8 pb-28 md:pb-10 max-w-6xl w-full mx-auto">
+        <main className="flex-1 p-3 md:p-6 pb-24 md:pb-10 max-w-6xl w-full mx-auto">
           {children}
         </main>
 
@@ -191,21 +180,21 @@ export default function Layout({ children }: { children: ReactNode }) {
         </div>
       )}
 
-      {/* Mobile Floating 4-Icon Glassmorphism Dock */}
-      <nav className="md:hidden fixed bottom-3 left-3 right-3 z-50 glass-surface rounded-3xl px-2 py-2 grid grid-cols-4 gap-1">
+      {/* Mobile Floating 5-Icon Glassmorphism Dock */}
+      <nav className="md:hidden fixed bottom-2.5 left-2.5 right-2.5 z-50 glass-surface rounded-3xl px-1.5 py-1.5 grid grid-cols-5 gap-1">
         <Link
           to="/"
           onClick={() => setOpenMenu(null)}
-          className="flex flex-col items-center justify-center gap-1 py-1"
+          className="flex flex-col items-center justify-center gap-0.5 py-1"
         >
           <span
-            className={`w-10 h-10 rounded-2xl flex items-center justify-center transition-all ${
+            className={`w-9 h-9 rounded-2xl flex items-center justify-center transition-all ${
               pathname === '/' && !openMenu
                 ? 'glass-icon-active text-white scale-105'
                 : 'glass-icon text-indigo-600'
             }`}
           >
-            <LayoutGrid className="w-5 h-5" />
+            <LayoutGrid className="w-4 h-4" />
           </span>
           <span className="text-[10px] font-semibold text-slate-700">Home</span>
         </Link>
@@ -213,16 +202,16 @@ export default function Layout({ children }: { children: ReactNode }) {
         <button
           type="button"
           onClick={() => setOpenMenu(openMenu === 'billing' ? null : 'billing')}
-          className="flex flex-col items-center justify-center gap-1 py-1"
+          className="flex flex-col items-center justify-center gap-0.5 py-1"
         >
           <span
-            className={`w-10 h-10 rounded-2xl flex items-center justify-center transition-all ${
+            className={`w-9 h-9 rounded-2xl flex items-center justify-center transition-all ${
               openMenu === 'billing' || (isBillingActive && !openMenu)
                 ? 'glass-icon-active text-white scale-105'
                 : 'glass-icon text-sky-600'
             }`}
           >
-            <FileText className="w-5 h-5" />
+            <FileText className="w-4 h-4" />
           </span>
           <span className="text-[10px] font-semibold text-slate-700">Billing</span>
         </button>
@@ -230,16 +219,16 @@ export default function Layout({ children }: { children: ReactNode }) {
         <button
           type="button"
           onClick={() => setOpenMenu(openMenu === 'accounts' ? null : 'accounts')}
-          className="flex flex-col items-center justify-center gap-1 py-1"
+          className="flex flex-col items-center justify-center gap-0.5 py-1"
         >
           <span
-            className={`w-10 h-10 rounded-2xl flex items-center justify-center transition-all ${
+            className={`w-9 h-9 rounded-2xl flex items-center justify-center transition-all ${
               openMenu === 'accounts' || (isAccountsActive && !openMenu)
                 ? 'glass-icon-active text-white scale-105'
                 : 'glass-icon text-violet-600'
             }`}
           >
-            <Scale className="w-5 h-5" />
+            <Scale className="w-4 h-4" />
           </span>
           <span className="text-[10px] font-semibold text-slate-700">Accounts</span>
         </button>
@@ -247,18 +236,35 @@ export default function Layout({ children }: { children: ReactNode }) {
         <Link
           to="/reports"
           onClick={() => setOpenMenu(null)}
-          className="flex flex-col items-center justify-center gap-1 py-1"
+          className="flex flex-col items-center justify-center gap-0.5 py-1"
         >
           <span
-            className={`w-10 h-10 rounded-2xl flex items-center justify-center transition-all ${
+            className={`w-9 h-9 rounded-2xl flex items-center justify-center transition-all ${
               pathname === '/reports' && !openMenu
                 ? 'glass-icon-active text-white scale-105'
                 : 'glass-icon text-emerald-600'
             }`}
           >
-            <BarChart3 className="w-5 h-5" />
+            <BarChart3 className="w-4 h-4" />
           </span>
           <span className="text-[10px] font-semibold text-slate-700">Reports</span>
+        </Link>
+
+        <Link
+          to="/settings"
+          onClick={() => setOpenMenu(null)}
+          className="flex flex-col items-center justify-center gap-0.5 py-1"
+        >
+          <span
+            className={`w-9 h-9 rounded-2xl flex items-center justify-center transition-all ${
+              pathname === '/settings' && !openMenu
+                ? 'glass-icon-active text-white scale-105'
+                : 'glass-icon text-slate-600'
+            }`}
+          >
+            <Settings className="w-4 h-4" />
+          </span>
+          <span className="text-[10px] font-semibold text-slate-700">Settings</span>
         </Link>
       </nav>
     </div>

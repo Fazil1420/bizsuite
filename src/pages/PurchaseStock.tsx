@@ -26,7 +26,7 @@ export default function PurchaseStock() {
   const [billNo, setBillNo] = useState(makeBillNo);
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [paymentStatus, setPaymentStatus] = useState<'PAID' | 'CREDIT'>('PAID');
-  const [taxType, setTaxType] = useState<TaxType>('GST');
+  const [taxType, setTaxType] = useState<TaxType>('UNREGISTERED');
   const [customTaxInput, setCustomTaxInput] = useState('');
 
   const [supplierId, setSupplierId] = useState<number | undefined>(undefined);
@@ -70,7 +70,7 @@ export default function PurchaseStock() {
     setBillNo(makeBillNo());
     setDate(new Date().toISOString().split('T')[0]);
     setPaymentStatus('PAID');
-    setTaxType('GST');
+    setTaxType('UNREGISTERED');
     setSupplierId(undefined);
     setSupplierName('');
     setSupplierPhone('');
@@ -265,128 +265,117 @@ export default function PurchaseStock() {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header + Tab Switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
-            <ShoppingCart className="w-6 h-6 text-indigo-600" />
-            Local Purchase & Stock
-          </h1>
-          <p className="text-sm text-slate-500">
-            Record GST / IGST / Unregistered purchases and auto-update stock &amp; item tax rates.
-          </p>
-        </div>
+    <div className="space-y-3">
+      {/* Compact 1-Line Header + Tab Switcher */}
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-lg font-bold text-slate-900 flex items-center gap-1.5">
+          <ShoppingCart className="w-5 h-5 text-indigo-600" />
+          Purchase &amp; Stock
+        </h1>
 
-        <div className="grid grid-cols-2 gap-1 bg-slate-200/70 p-1 rounded-xl">
+        <div className="flex items-center gap-1 bg-slate-200/70 p-0.5 rounded-lg">
           <button
             type="button"
             onClick={() => setActiveTab('purchase')}
-            className={`px-4 py-2 text-xs font-semibold rounded-lg transition ${
-              activeTab === 'purchase' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-600'
+            className={`px-3 py-1 text-xs font-semibold rounded-md transition ${
+              activeTab === 'purchase' ? 'bg-white text-indigo-600 shadow-xs' : 'text-slate-600'
             }`}
           >
-            Local Purchase
+            Purchase
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('stock')}
-            className={`px-4 py-2 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition ${
-              activeTab === 'stock' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-600'
+            className={`px-3 py-1 text-xs font-semibold rounded-md flex items-center gap-1 transition ${
+              activeTab === 'stock' ? 'bg-white text-indigo-600 shadow-xs' : 'text-slate-600'
             }`}
           >
-            <Package className="w-3.5 h-3.5" /> Stock ({products.length})
+            <Package className="w-3 h-3" /> Stock ({products.length})
           </button>
         </div>
       </div>
 
       {activeTab === 'purchase' ? (
-        <div className="bg-white p-5 md:p-6 rounded-xl border border-slate-200 shadow-sm space-y-5">
-          {/* Top Action Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={resetPurchase}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg"
-            >
-              <FilePlus className="w-3.5 h-3.5" /> New Purchase
-            </button>
-            <button
-              type="button"
-              onClick={handleSavePurchase}
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg shadow-sm"
-            >
-              {savedNotice ? <Check className="w-4 h-4" /> : <Save className="w-4 h-4" />}
-              {savedNotice ? 'Saved & Stock Updated!' : 'Save Purchase'}
-            </button>
-          </div>
-
-          {/* Payment Mode, Tax Type, Bill No, Date */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-slate-500 mb-1">Payment Mode</label>
-              <div className="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-lg">
-                <button
-                  type="button"
-                  onClick={() => setPaymentStatus('PAID')}
-                  className={`py-1.5 text-xs font-semibold rounded-md transition ${
-                    paymentStatus === 'PAID' ? 'bg-emerald-600 text-white' : 'text-slate-600'
-                  }`}
-                >
-                  PAID
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPaymentStatus('CREDIT')}
-                  className={`py-1.5 text-xs font-semibold rounded-md transition ${
-                    paymentStatus === 'CREDIT' ? 'bg-red-600 text-white' : 'text-slate-600'
-                  }`}
-                >
-                  CREDIT
-                </button>
-              </div>
+        <div className="bg-white p-3.5 md:p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+          {/* Row 1: Payment Mode & Quick Actions */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
+            <div className="flex bg-slate-100 p-0.5 rounded-lg">
+              <button
+                type="button"
+                onClick={() => setPaymentStatus('PAID')}
+                className={`px-3 py-1 text-[11px] font-bold rounded-md transition ${
+                  paymentStatus === 'PAID' ? 'bg-emerald-600 text-white' : 'text-slate-500'
+                }`}
+              >
+                PAID
+              </button>
+              <button
+                type="button"
+                onClick={() => setPaymentStatus('CREDIT')}
+                className={`px-3 py-1 text-[11px] font-bold rounded-md transition ${
+                  paymentStatus === 'CREDIT' ? 'bg-red-600 text-white' : 'text-slate-500'
+                }`}
+              >
+                CREDIT
+              </button>
             </div>
 
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={resetPurchase}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg"
+              >
+                <FilePlus className="w-3.5 h-3.5 text-indigo-600" /> New
+              </button>
+              <button
+                type="button"
+                onClick={handleSavePurchase}
+                className="inline-flex items-center gap-1 px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg shadow-xs"
+              >
+                {savedNotice ? <Check className="w-3.5 h-3.5" /> : <Save className="w-3.5 h-3.5" />}
+                {savedNotice ? 'Saved!' : 'Save'}
+              </button>
+            </div>
+          </div>
+
+          {/* Row 2: Tax Type + Bill No + Date in ONE line */}
+          <div className="grid grid-cols-3 gap-2">
             <div>
-              <label className="block text-xs font-medium text-slate-500 mb-1">
-                Tax Type (India)
-              </label>
+              <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Tax</label>
               <select
                 value={taxType}
                 onChange={(e) => setTaxType(e.target.value as TaxType)}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white font-medium"
+                className="w-full px-2 py-1.5 border border-slate-300 rounded-lg text-xs bg-white font-semibold"
               >
-                <option value="GST">GST (CGST + SGST)</option>
-                <option value="IGST">IGST (Inter-state)</option>
-                <option value="UNREGISTERED">Unregistered (No Tax)</option>
+                <option value="UNREGISTERED">No Tax</option>
+                <option value="GST">GST</option>
+                <option value="IGST">IGST</option>
               </select>
             </div>
-
             <div>
-              <label className="block text-xs font-medium text-slate-500 mb-1">Bill / Ref No.</label>
+              <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Bill No</label>
               <input
                 type="text"
                 value={billNo}
                 onChange={(e) => setBillNo(e.target.value)}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                className="w-full px-2 py-1.5 border border-slate-300 rounded-lg text-xs font-semibold"
               />
             </div>
-
             <div>
-              <label className="block text-xs font-medium text-slate-500 mb-1">Purchase Date</label>
+              <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Date</label>
               <input
                 type="date"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                className="w-full px-2 py-1.5 border border-slate-300 rounded-lg text-xs"
               />
             </div>
           </div>
 
-          {/* Supplier Box */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+          {/* Row 3: Supplier Name + Phone in ONE line */}
+          <div className="grid grid-cols-2 gap-2">
             <div className="relative">
-              <label className="block text-xs font-medium text-slate-500 mb-1">Supplier Name</label>
               <input
                 type="text"
                 value={supplierName}
@@ -397,52 +386,49 @@ export default function PurchaseStock() {
                   setSupplierId(undefined);
                   setShowSupplierMenu(true);
                 }}
-                placeholder="Type to search or create supplier..."
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                placeholder={paymentStatus === 'CREDIT' ? 'Supplier Name *' : 'Supplier Name'}
+                className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs"
               />
               {showSupplierMenu && (matchingSuppliers.length > 0 || supplierName.trim()) && (
-                <div className="absolute z-20 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg max-h-48 overflow-y-auto">
+                <div className="absolute z-20 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg max-h-44 overflow-y-auto">
                   {matchingSuppliers.map((s) => (
                     <button
                       key={s.id}
                       type="button"
                       onMouseDown={() => handleSelectSupplier(s)}
-                      className="w-full text-left px-3 py-2 text-sm hover:bg-indigo-50 flex justify-between"
+                      className="w-full text-left px-2.5 py-1.5 text-xs hover:bg-indigo-50 flex justify-between"
                     >
                       <span className="font-medium text-slate-800">{s.name}</span>
-                      <span className="text-xs text-slate-400">{s.phone}</span>
+                      <span className="text-slate-400">{s.phone}</span>
                     </button>
                   ))}
                   {supplierName.trim() && !exactSupplierMatch && (
                     <button
                       type="button"
                       onMouseDown={handleCreateSupplier}
-                      className="w-full text-left px-3 py-2 text-xs font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 flex items-center gap-1.5 border-t"
+                      className="w-full text-left px-2.5 py-2 text-xs font-semibold text-indigo-600 bg-indigo-50 flex items-center gap-1 border-t"
                     >
-                      <UserPlus className="w-3.5 h-3.5" />
-                      Create Supplier &quot;{supplierName.trim()}&quot;
+                      <UserPlus className="w-3.5 h-3.5" /> Add &quot;{supplierName.trim()}&quot;
                     </button>
                   )}
                 </div>
               )}
             </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-500 mb-1">Supplier Phone</label>
-              <input
-                type="text"
-                value={supplierPhone}
-                onChange={(e) => setSupplierPhone(e.target.value)}
-                placeholder="+91 98765 43210"
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
-              />
-            </div>
+
+            <input
+              type="text"
+              value={supplierPhone}
+              onChange={(e) => setSupplierPhone(e.target.value)}
+              placeholder="Phone (Optional)"
+              className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs"
+            />
           </div>
 
           {/* Items + Inline Add GST Slab */}
-          <div className="space-y-3 pt-2 border-t border-slate-100">
+          <div className="space-y-2 pt-2 border-t border-slate-100">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-slate-700">
-                Purchased Items (Auto-adds to Stock &amp; Tax Rate)
+              <h2 className="text-xs font-bold text-slate-700 uppercase tracking-wide">
+                Items (Auto-adds to Stock)
               </h2>
 
               <div className="flex items-center gap-2">
@@ -453,17 +439,17 @@ export default function PurchaseStock() {
                       min={0}
                       max={100}
                       step="0.5"
-                      placeholder="New GST %"
+                      placeholder="GST %"
                       value={customTaxInput}
                       onChange={(e) => setCustomTaxInput(e.target.value)}
-                      className="w-24 px-2 py-1 border border-slate-300 rounded-lg text-xs"
+                      className="w-16 px-2 py-1 border border-slate-300 rounded-lg text-xs"
                     />
                     <button
                       type="button"
                       onClick={handleAddCustomTax}
-                      className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg"
+                      className="px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold rounded-lg"
                     >
-                      + Add Slab
+                      + Slab
                     </button>
                   </div>
                 )}
@@ -471,23 +457,27 @@ export default function PurchaseStock() {
                 <button
                   type="button"
                   onClick={addItem}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-xs font-semibold text-indigo-600 rounded-lg"
                 >
-                  <Plus className="w-4 h-4" /> Add Item
+                  <Plus className="w-3.5 h-3.5" /> Add Item
                 </button>
               </div>
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               {items.map((item) => (
-                <div key={item.id} className="grid grid-cols-12 gap-2 items-center">
+                <div key={item.id} className="grid grid-cols-12 gap-1.5 items-center">
                   <input
                     type="text"
                     list="stock-product-names"
                     placeholder="Item name"
                     value={item.name}
                     onChange={(e) => handleItemNameChange(item.id, e.target.value)}
-                    className="col-span-4 md:col-span-5 px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                    className={`${
+                      taxType === 'UNREGISTERED'
+                        ? 'col-span-6 md:col-span-7'
+                        : 'col-span-4 md:col-span-5'
+                    } px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs`}
                   />
                   <input
                     type="number"
@@ -495,7 +485,7 @@ export default function PurchaseStock() {
                     placeholder="Qty"
                     value={item.qty}
                     onChange={(e) => updateItem(item.id, 'qty', Number(e.target.value))}
-                    className="col-span-2 px-2 py-2 border border-slate-300 rounded-lg text-sm text-right"
+                    className="col-span-2 px-2 py-1.5 border border-slate-300 rounded-lg text-xs text-right"
                   />
                   <input
                     type="number"
@@ -504,27 +494,30 @@ export default function PurchaseStock() {
                     placeholder="Cost"
                     value={item.price}
                     onChange={(e) => updateItem(item.id, 'price', Number(e.target.value))}
-                    className="col-span-3 md:col-span-2 px-2 py-2 border border-slate-300 rounded-lg text-sm text-right"
+                    className="col-span-3 md:col-span-2 px-2 py-1.5 border border-slate-300 rounded-lg text-xs text-right"
                   />
-                  <select
-                    disabled={taxType === 'UNREGISTERED'}
-                    value={taxType === 'UNREGISTERED' ? 0 : item.taxRate ?? 0}
-                    onChange={(e) => updateItem(item.id, 'taxRate', Number(e.target.value))}
-                    className="col-span-2 px-2 py-2 border border-slate-300 rounded-lg text-xs bg-white disabled:bg-slate-100"
-                  >
-                    {rates.map((r) => (
-                      <option key={r} value={r}>
-                        {r}% {taxType === 'IGST' ? 'IGST' : 'GST'}
-                      </option>
-                    ))}
-                  </select>
+
+                  {taxType !== 'UNREGISTERED' && (
+                    <select
+                      value={item.taxRate ?? 0}
+                      onChange={(e) => updateItem(item.id, 'taxRate', Number(e.target.value))}
+                      className="col-span-2 px-1.5 py-1.5 border border-slate-300 rounded-lg text-xs bg-white"
+                    >
+                      {rates.map((r) => (
+                        <option key={r} value={r}>
+                          {r}%
+                        </option>
+                      ))}
+                    </select>
+                  )}
+
                   <div className="col-span-1 flex justify-end">
                     <button
                       type="button"
                       onClick={() => removeItem(item.id)}
-                      className="p-2 text-slate-400 hover:text-red-500"
+                      className="p-1.5 text-slate-400 hover:text-red-500"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </div>
@@ -538,70 +531,80 @@ export default function PurchaseStock() {
           </div>
 
           {/* Totals & Notes */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-slate-100">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-slate-100">
             <div>
-              <label className="block text-xs font-medium text-slate-500 mb-1">Notes</label>
+              <label className="block text-[10px] font-semibold text-slate-500 mb-1">Notes</label>
               <input
                 type="text"
                 placeholder="Notes (Optional)"
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs"
               />
             </div>
 
-            <div className="bg-slate-50 p-4 rounded-xl space-y-2 text-sm">
+            <div className="bg-slate-50/80 p-3 rounded-xl space-y-1.5 text-xs">
               <div className="flex justify-between">
-                <span className="text-slate-600">Taxable Value</span>
-                <span className="font-medium">
-                  {profile.currency}{taxCalc.subtotal.toFixed(2)}
+                <span className="text-slate-600">Subtotal</span>
+                <span className="font-semibold">
+                  {profile.currency}
+                  {taxCalc.subtotal.toFixed(2)}
                 </span>
               </div>
               {taxType === 'GST' && (
                 <>
-                  <div className="flex justify-between text-xs text-slate-600">
+                  <div className="flex justify-between text-slate-600">
                     <span>CGST</span>
-                    <span>{profile.currency}{taxCalc.cgst.toFixed(2)}</span>
+                    <span>
+                      {profile.currency}
+                      {taxCalc.cgst.toFixed(2)}
+                    </span>
                   </div>
-                  <div className="flex justify-between text-xs text-slate-600">
+                  <div className="flex justify-between text-slate-600">
                     <span>SGST</span>
-                    <span>{profile.currency}{taxCalc.sgst.toFixed(2)}</span>
+                    <span>
+                      {profile.currency}
+                      {taxCalc.sgst.toFixed(2)}
+                    </span>
                   </div>
                 </>
               )}
               {taxType === 'IGST' && (
-                <div className="flex justify-between text-xs text-slate-600">
+                <div className="flex justify-between text-slate-600">
                   <span>IGST</span>
-                  <span>{profile.currency}{taxCalc.igst.toFixed(2)}</span>
+                  <span>
+                    {profile.currency}
+                    {taxCalc.igst.toFixed(2)}
+                  </span>
                 </div>
               )}
-              {taxType === 'UNREGISTERED' && (
-                <div className="text-xs text-slate-400">Unregistered Dealer — 0% Tax</div>
-              )}
-              <div className="flex justify-between pt-2 border-t border-slate-200 text-base font-bold text-slate-900">
+              <div className="flex justify-between pt-2 border-t border-slate-200 text-sm font-bold text-slate-900">
                 <span>Grand Total</span>
                 <span className="text-indigo-600">
-                  {profile.currency}{taxCalc.grandTotal.toFixed(2)}
+                  {profile.currency}
+                  {taxCalc.grandTotal.toFixed(2)}
                 </span>
               </div>
             </div>
           </div>
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-3">
           {/* Quick Add Product */}
           <form
             onSubmit={handleAddProduct}
-            className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-3"
+            className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-2.5"
           >
-            <h2 className="text-sm font-semibold text-slate-700">Add / Open Stock Item</h2>
-            <div className="grid grid-cols-2 md:grid-cols-7 gap-2.5">
+            <h2 className="text-xs font-bold text-slate-700 uppercase tracking-wide">
+              Add / Open Stock Item
+            </h2>
+            <div className="grid grid-cols-2 md:grid-cols-7 gap-2">
               <input
                 type="text"
                 placeholder="Product Name"
                 value={newProdName}
                 onChange={(e) => setNewProdName(e.target.value)}
-                className="col-span-2 px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                className="col-span-2 px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs"
                 required
               />
               <input
@@ -609,7 +612,7 @@ export default function PurchaseStock() {
                 placeholder="Unit (pcs/kg)"
                 value={newProdUnit}
                 onChange={(e) => setNewProdUnit(e.target.value)}
-                className="px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                className="px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs"
               />
               <input
                 type="number"
@@ -618,12 +621,12 @@ export default function PurchaseStock() {
                 placeholder="Cost Price"
                 value={newProdCost || ''}
                 onChange={(e) => setNewProdCost(Number(e.target.value))}
-                className="px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                className="px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs"
               />
               <select
                 value={newProdTax}
                 onChange={(e) => setNewProdTax(Number(e.target.value))}
-                className="px-2 py-2 border border-slate-300 rounded-lg text-xs bg-white"
+                className="px-2 py-1.5 border border-slate-300 rounded-lg text-xs bg-white"
               >
                 {rates.map((r) => (
                   <option key={r} value={r}>
@@ -637,11 +640,11 @@ export default function PurchaseStock() {
                 placeholder="Opening Qty"
                 value={newProdQty || ''}
                 onChange={(e) => setNewProdQty(Number(e.target.value))}
-                className="px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                className="px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs"
               />
               <button
                 type="submit"
-                className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg"
+                className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg"
               >
                 Add Stock
               </button>
@@ -650,7 +653,7 @@ export default function PurchaseStock() {
 
           {/* Merge Duplicate Inventory */}
           {products.length >= 2 && (
-            <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-wrap items-center gap-2.5">
+            <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-center gap-2">
               <span className="text-xs font-semibold text-slate-700">Merge Stock:</span>
               <select
                 value={mergeFromId}
@@ -681,7 +684,7 @@ export default function PurchaseStock() {
                 type="button"
                 onClick={handleMergeStock}
                 disabled={!mergeFromId || !mergeIntoId || mergeFromId === mergeIntoId}
-                className="px-3.5 py-1.5 bg-amber-600 hover:bg-amber-700 disabled:opacity-40 text-white text-xs font-semibold rounded-lg"
+                className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 disabled:opacity-40 text-white text-xs font-semibold rounded-lg"
               >
                 Merge
               </button>
@@ -689,71 +692,72 @@ export default function PurchaseStock() {
           )}
 
           {/* Stock List */}
-          <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="text-sm font-semibold text-slate-700">
+                <h2 className="text-xs font-bold text-slate-700">
                   Current Stock ({filteredProducts.length} items)
                 </h2>
-                <p className="text-xs text-slate-500">
-                  Total Stock Value:{' '}
+                <p className="text-[11px] text-slate-500">
+                  Total Value:{' '}
                   <strong>
-                    {profile.currency}{totalStockValue.toFixed(2)}
+                    {profile.currency}
+                    {totalStockValue.toFixed(2)}
                   </strong>
                 </p>
               </div>
-              <div className="relative w-full sm:w-64">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+              <div className="relative w-full sm:w-56">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2" />
                 <input
                   type="text"
                   placeholder="Search item name..."
                   value={stockSearch}
                   onChange={(e) => setStockSearch(e.target.value)}
-                  className="w-full pl-9 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs"
+                  className="w-full pl-8 pr-2.5 py-1 border border-slate-300 rounded-lg text-xs"
                 />
               </div>
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-sm text-left">
-                <thead className="bg-slate-50 border-b text-xs text-slate-600">
+              <table className="w-full text-xs text-left">
+                <thead className="bg-slate-50 border-b text-[11px] text-slate-600">
                   <tr>
-                    <th className="px-3 py-2.5">Item</th>
-                    <th className="px-3 py-2.5 text-right">GST %</th>
-                    <th className="px-3 py-2.5 text-right">Cost</th>
-                    <th className="px-3 py-2.5 text-right">Stock Qty</th>
-                    <th className="px-3 py-2.5 text-right">Value</th>
-                    <th className="px-3 py-2.5 text-right">Adjust</th>
+                    <th className="px-3 py-2">Item</th>
+                    <th className="px-3 py-2 text-right">GST %</th>
+                    <th className="px-3 py-2 text-right">Cost</th>
+                    <th className="px-3 py-2 text-right">Stock</th>
+                    <th className="px-3 py-2 text-right">Value</th>
+                    <th className="px-3 py-2 text-right">Adjust</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {filteredProducts.map((p) => (
                     <tr key={p.id} className="hover:bg-slate-50">
-                      <td className="px-3 py-2.5 font-medium text-slate-800">{p.name}</td>
-                      <td className="px-3 py-2.5 text-right text-xs text-slate-600">
-                        {p.taxRate ?? 0}%
+                      <td className="px-3 py-2 font-medium text-slate-800">{p.name}</td>
+                      <td className="px-3 py-2 text-right text-slate-600">{p.taxRate ?? 0}%</td>
+                      <td className="px-3 py-2 text-right text-slate-600">
+                        {profile.currency}
+                        {p.costPrice.toFixed(2)}
                       </td>
-                      <td className="px-3 py-2.5 text-right text-slate-600">
-                        {profile.currency}{p.costPrice.toFixed(2)}
-                      </td>
-                      <td className="px-3 py-2.5 text-right font-bold text-indigo-600">
+                      <td className="px-3 py-2 text-right font-bold text-indigo-600">
                         {p.stockQty} {p.unit}
                       </td>
-                      <td className="px-3 py-2.5 text-right font-medium">
-                        {profile.currency}{(p.stockQty * p.costPrice).toFixed(2)}
+                      <td className="px-3 py-2 text-right font-medium">
+                        {profile.currency}
+                        {(p.stockQty * p.costPrice).toFixed(2)}
                       </td>
-                      <td className="px-3 py-2.5 text-right space-x-1 whitespace-nowrap">
+                      <td className="px-3 py-2 text-right space-x-1 whitespace-nowrap">
                         <button
                           type="button"
                           onClick={() => p.id && adjustStock(p.id, p.stockQty, -1)}
-                          className="px-2 py-0.5 text-xs bg-slate-100 hover:bg-slate-200 rounded"
+                          className="px-2 py-0.5 text-[11px] bg-slate-100 hover:bg-slate-200 rounded"
                         >
                           -1
                         </button>
                         <button
                           type="button"
                           onClick={() => p.id && adjustStock(p.id, p.stockQty, 1)}
-                          className="px-2 py-0.5 text-xs bg-slate-100 hover:bg-slate-200 rounded"
+                          className="px-2 py-0.5 text-[11px] bg-slate-100 hover:bg-slate-200 rounded"
                         >
                           +1
                         </button>

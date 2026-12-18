@@ -117,6 +117,14 @@ export default function FinancialStatements() {
     }
     const tdsPayable = periodExpenses.reduce((s, e) => s + (e.tdsAmount ?? 0), 0);
     const totalAssetCost = fixedAssets.reduce((s, a) => s + a.cost, 0);
+    const assetInputGst = fixedAssets.reduce(
+      (s, a) => s + (a.cgst ?? 0) + (a.sgst ?? 0) + (a.igst ?? 0),
+      0
+    );
+    const totalAssetCashPaid = fixedAssets.reduce(
+      (s, a) => s + (a.grandTotal ?? a.cost),
+      0
+    );
     const totalDepreciation = fixedAssets.reduce((s, a) => s + a.accumulatedDep, 0);
     const netFixedAssets = Math.max(0, totalAssetCost - totalDepreciation);
     const totalWastage = wastages
@@ -124,7 +132,7 @@ export default function FinancialStatements() {
       .reduce((s, w) => s + w.totalLoss, 0);
 
     // 6. Derived Ledger Balances
-    const inputGst = purchaseInputGst + expenseInputGst;
+    const inputGst = purchaseInputGst + expenseInputGst + assetInputGst;
     const netDebtors = creditSales - totalReceipts; // >0 Asset, <0 Customer Advance
     const netCreditors = creditPurchases - totalSupplierPayments; // >0 Liability, <0 Supplier Advance
     const netPurchasesTaxable = purchasesTaxable - totalWastage;
@@ -135,7 +143,7 @@ export default function FinancialStatements() {
       paidPurchases -
       totalSupplierPayments -
       (expensesGrandTotal - tdsPayable) -
-      totalAssetCost;
+      totalAssetCashPaid;
 
     // 7. Closing Stock (Current Inventory at Cost)
     const closingStock = products.reduce((s, p) => s + p.stockQty * p.costPrice, 0);

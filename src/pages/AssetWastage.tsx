@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
 import { Building2, AlertTriangle, Save, Check, Trash2, TrendingDown } from 'lucide-react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db } from '../db/db';
+import { db, type TaxType } from '../db/db';
 import { useShopProfile } from '../hooks/useShopProfile';
+import { useTaxRates } from '../hooks/useTaxRates';
 
 const ASSET_CATEGORIES = [
   'Furniture & Fixtures',
@@ -26,6 +27,16 @@ export default function AssetsWastage({ mode }: { mode?: 'assets' | 'wastage' })
   const [depRate, setDepRate] = useState<number>(10);
   const [paymentMode, setPaymentMode] = useState<'CASH' | 'UPI' | 'BANK'>('BANK');
   const [assetSaved, setAssetSaved] = useState(false);
+  const { rates } = useTaxRates();
+  const [taxType, setTaxType] = useState<TaxType>('UNREGISTERED');
+  const [taxRate, setTaxRate] = useState<number>(18);
+
+  const effectiveTaxRate = taxType === 'UNREGISTERED' ? 0 : taxRate;
+  const assetTaxTotal = Number(((cost * effectiveTaxRate) / 100).toFixed(2));
+  const assetCgst = taxType === 'GST' ? Number((assetTaxTotal / 2).toFixed(2)) : 0;
+  const assetSgst = taxType === 'GST' ? Number((assetTaxTotal / 2).toFixed(2)) : 0;
+  const assetIgst = taxType === 'IGST' ? assetTaxTotal : 0;
+  const assetGrandTotal = Number((cost + assetTaxTotal).toFixed(2));
 
   // Wastage Form
   const [wasteDate, setWasteDate] = useState(new Date().toISOString().split('T')[0]);
@@ -50,6 +61,12 @@ export default function AssetsWastage({ mode }: { mode?: 'assets' | 'wastage' })
       category: assetCategory,
       purchaseDate,
       cost,
+      taxType,
+      taxRate: effectiveTaxRate,
+      cgst: assetCgst,
+      sgst: assetSgst,
+      igst: assetIgst,
+      grandTotal: assetGrandTotal,
       depreciationRate: depRate,
       accumulatedDep: 0,
       paymentMode,
@@ -58,6 +75,7 @@ export default function AssetsWastage({ mode }: { mode?: 'assets' | 'wastage' })
 
     setAssetName('');
     setCost(0);
+    setTaxType('UNREGISTERED');
     setAssetSaved(true);
     setTimeout(() => setAssetSaved(false), 2000);
   };
@@ -125,12 +143,23 @@ export default function AssetsWastage({ mode }: { mode?: 'assets' | 'wastage' })
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
-            <Building2 className="w-6 h-6 text-indigo-600" />
-            Fixed Assets &amp; Wastage
+          <h1 className="text-xl md:text-2xl font-bold text-slate-900 flex items-center gap-2">
+            {activeTab === 'wastage' ? (
+              <>
+                <AlertTriangle className="w-6 h-6 text-rose-600" />
+                Wastage &amp; Damage
+              </>
+            ) : (
+              <>
+                <Building2 className="w-6 h-6 text-indigo-600" />
+                Fixed Assets
+              </>
+            )}
           </h1>
-          <p className="text-sm text-slate-500">
-            Track shop assets, depreciation, and damaged/expired stock write-offs.
+          <p className="text-xs md:text-sm text-slate-500">
+            {activeTab === 'wastage'
+              ? 'Record damaged or expired stock write-offs.'
+              : 'Track shop assets, tax, and depreciation.'}
           </p>
         </div>
 
@@ -232,6 +261,41 @@ export default function AssetsWastage({ mode }: { mode?: 'assets' | 'wastage' })
                   {assetSaved ? 'Saved!' : 'Add Asset'}
                 </button>
               </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <select
+                value={taxType}
+                onChange={(e) => setTaxType(e.target.value as TaxType)}
+                className="px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs bg-white font-semibold"
+              >
+                <option value="UNREGISTERED">No Tax (Unregistered)</option>
+                <option value="GST">GST (CGST + SGST)</option>
+                <option value="IGST">IGST</option>
+              </select>
+
+              {taxType !== 'UNREGISTERED' && (
+                <select
+                  value={taxRate}
+                  onChange={(e) => setTaxRate(Number(e.target.value))}
+                  className="px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs bg-white"
+                >
+                  {rates.map((r) => (
+                    <option key={r} value={r}>
+                      {r}% {taxType}
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              {cost > 0 && taxType !== 'UNREGISTERED' && (
+                <span className="text-xs text-slate-600">
+                  {taxType === 'GST'
+                    ? `CGST: ${profile.currency}${assetCgst.toFixed(2)} • SGST: ${profile.currency}${assetSgst.toFixed(2)}`
+                    : `IGST: ${profile.currency}${assetIgst.toFixed(2)}`}{' '}
+                  • <strong className="text-indigo-600">Total: {profile.currency}{assetGrandTotal.toFixed(2)}</strong>
+                </span>
+              )}
             </div>
           </form>
 

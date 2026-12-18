@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Upload, Trash2, Check, Download, RotateCcw } from 'lucide-react';
 import { useShopProfile } from '../hooks/useShopProfile';
 import { exportBackupJSON, importBackupJSON } from '../db/db';
+import { useAuth } from '../hooks/useAuth';
 
 const CURRENCIES = ['₹', '$', '€', '£', 'AED ', 'SAR '];
 
@@ -9,6 +10,7 @@ export default function Settings() {
   const { profile, setProfile } = useShopProfile();
   const [saved, setSaved] = useState(false);
   const [backupMsg, setBackupMsg] = useState('');
+  const { user, signInWithGoogle, logout } = useAuth();
 
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -45,15 +47,55 @@ export default function Settings() {
   };
 
   return (
-    <div className="max-w-2xl space-y-6">
+    <div className="max-w-2xl space-y-5">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Shop Profile</h1>
-        <p className="text-sm text-slate-500">
-          Saved offline on your device. Automatically appears on your invoices and price tags.
+        <h1 className="text-xl md:text-2xl font-bold text-slate-900">Settings &amp; Shop Profile</h1>
+        <p className="text-xs md:text-sm text-slate-500">
+          Manage your account, shop details, and offline backups.
         </p>
       </div>
 
-      <form onSubmit={handleSave} className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-5">
+      {/* Google Account Card */}
+      <div className="bg-white p-4 md:p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          {user?.photoURL ? (
+            <img src={user.photoURL} alt="Profile" className="w-10 h-10 rounded-full" />
+          ) : (
+            <div className="w-10 h-10 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center font-bold text-sm">
+              {user?.displayName?.[0] ?? 'G'}
+            </div>
+          )}
+          <div>
+            <div className="text-sm font-bold text-slate-800">
+              {user ? user.displayName || 'Google Account' : 'Offline Guest Mode'}
+            </div>
+            <div className="text-xs text-slate-500">
+              {user ? user.email : 'Sign in with Google to link your account'}
+            </div>
+          </div>
+        </div>
+
+        {user ? (
+          <button
+            type="button"
+            onClick={logout}
+            className="px-3.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold rounded-lg transition"
+          >
+            Sign Out
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={signInWithGoogle}
+            className="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg transition"
+          >
+            Sign In with Google
+          </button>
+        )}
+      </div>
+
+      {/* Shop Profile Form */}
+      <form onSubmit={handleSave} className="bg-white p-5 md:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
         <div className="flex items-center gap-4">
           <div className="w-20 h-20 rounded-xl border border-dashed border-slate-300 flex items-center justify-center overflow-hidden bg-slate-50">
             {profile.logoDataUrl ? (
@@ -149,9 +191,9 @@ export default function Settings() {
       </form>
 
       {/* Data Backup & Restore */}
-      <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm space-y-4">
+      <div className="bg-white p-5 md:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
         <div>
-          <h2 className="text-lg font-bold text-slate-900">Data Backup & Restore</h2>
+          <h2 className="text-lg font-bold text-slate-900">Data Backup &amp; Restore</h2>
           <p className="text-xs text-slate-500 mt-0.5">
             Export all your saved invoices, daily cash tallies, and shop details as a single file you can keep on Google Drive, WhatsApp, or your PC.
           </p>
